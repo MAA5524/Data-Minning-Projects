@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Random Forest of Decision Stumps — Visual Ensemble Explorer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Control Panel (Sidebar) -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">🌲</div>
+        <div>
+          <h1>RF-Stump</h1>
+          <p class="brand-sub">Ensemble Learning Lab</p>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-label">1. Dataset</div>
+        <label class="field-label" for="dataset-select">Active Dataset</label>
+        <select id="dataset-select" class="input-control"></select>
+
+        <div class="upload-box">
+          <label for="csv-upload" class="upload-btn">
+            <span>+ Upload Custom CSV</span>
+            <input type="file" id="csv-upload" accept=".csv" hidden />
+          </label>
+          <span id="dataset-meta-pill" class="meta-pill">Loading...</span>
+        </div>
+
+        <label class="field-label" for="target-select">Target Column</label>
+        <select id="target-select" class="input-control"></select>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-label">2. Forest Hyperparameters</div>
+
+        <div class="slider-header">
+          <label class="field-label" for="n-estimators">Number of Stumps (T)</label>
+          <span id="n-estimators-val" class="mono-badge">50</span>
+        </div>
+        <input type="range" id="n-estimators" min="10" max="200" step="5" value="50" class="range-slider" />
+
+        <label class="field-label" for="max-features">Max Features Subspace (m)</label>
+        <select id="max-features" class="input-control">
+          <option value="sqrt" selected>sqrt(p) — Balanced</option>
+          <option value="log2">log2(p) — Compact</option>
+          <option value="0.5">0.5 (50% of features)</option>
+          <option value="0.3">0.3 (30% of features)</option>
+          <option value="1.0">1.0 (All features)</option>
+        </select>
+
+        <label class="field-label" for="criterion">Split Criterion</label>
+        <select id="criterion" class="input-control">
+          <option value="gini" selected>Gini Index</option>
+          <option value="entropy">Shannon Entropy</option>
+        </select>
+
+        <div class="two-col">
+          <div>
+            <label class="field-label" for="test-size">Test Split</label>
+            <input type="number" id="test-size" class="input-control" min="0.1" max="0.4" step="0.05" value="0.2" />
+          </div>
+          <div>
+            <label class="field-label" for="random-seed">Random Seed</label>
+            <input type="number" id="random-seed" class="input-control" min="0" max="9999" step="1" value="42" />
+          </div>
+        </div>
+      </div>
+
+      <button id="train-btn" class="primary-btn">
+        <span class="btn-text">Train Random Forest</span>
+        <span class="btn-spinner hidden"></span>
+      </button>
+
+      <div id="status-banner" class="status-banner hidden"></div>
+    </aside>
+
+    <!-- Main Dashboard Content -->
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <h2 class="page-title">Random Forest of Decision Stumps</h2>
+          <p class="page-subtitle">
+            Pure Python Bagging + Random Feature Subspace with <span class="mono">max_depth=1</span> Weak Learners
+          </p>
+        </div>
+        <button id="theme-toggle" class="icon-btn" title="Toggle Dark/Light Theme">
+          <span id="theme-icon">☀️</span>
+          <span id="theme-label">Light Mode</span>
+        </button>
+      </header>
+
+      <!-- KPI Cards Row -->
+      <section class="kpi-grid">
+        <div class="kpi-card accent-emerald">
+          <div class="kpi-label">Test Accuracy</div>
+          <div id="kpi-test-acc" class="kpi-value">--</div>
+          <div id="kpi-test-sub" class="kpi-sub">Hold-out stratified split</div>
+        </div>
+        <div class="kpi-card accent-indigo">
+          <div class="kpi-label">Out-of-Bag (OOB) Accuracy</div>
+          <div id="kpi-oob-acc" class="kpi-value">--</div>
+          <div id="kpi-oob-sub" class="kpi-sub">Unseen bootstrap samples</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Train Accuracy</div>
+          <div id="kpi-train-acc" class="kpi-value">--</div>
+          <div id="kpi-train-sub" class="kpi-sub">In-sample ensemble fit</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Total Stumps (T)</div>
+          <div id="kpi-stumps" class="kpi-value">--</div>
+          <div id="kpi-stumps-sub" class="kpi-sub">Subspace m = --</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Training Time</div>
+          <div id="kpi-time" class="kpi-value">--</div>
+          <div id="kpi-time-sub" class="kpi-sub">Pure Python induction</div>
+        </div>
+      </section>
+
+      <!-- Navigation Tabs -->
+      <nav class="tab-bar">
+        <button class="tab-btn active" data-tab="explorer">🌲 Forest Stump Tree Explorer</button>
+        <button class="tab-btn" data-tab="predictor">🗳️ Live Predictor &amp; Voting</button>
+        <button class="tab-btn" data-tab="evaluation">📊 Feature Importance &amp; Evaluation</button>
+        <button class="tab-btn" data-tab="theory">📖 Theory &amp; Ensemble Guide</button>
+      </nav>
+
+      <!-- TAB 1: Forest Stump Tree Explorer -->
+      <section id="tab-explorer" class="tab-panel active">
+        <div class="panel-toolbar">
+          <div class="toolbar-left">
+            <input
+              type="text"
+              id="stump-search"
+              class="input-control search-input"
+              placeholder="Filter stumps by feature name..."
+            />
+            <select id="stump-sort" class="input-control compact-select">
+              <option value="id">Sort by Stump ID (#1..T)</option>
+              <option value="gain">Sort by Impurity Gain (Highest)</option>
+            </select>
+          </div>
+          <div class="toolbar-right">
+            <button id="toggle-grid-preview" class="secondary-btn">Show Top 6 Stumps Grid</button>
+          </div>
+        </div>
+
+        <div id="stump-strip" class="stump-strip"></div>
+
+        <div class="card svg-stage-card">
+          <div class="card-header">
+            <div>
+              <h3 id="svg-stump-title">Decision Stump #1</h3>
+              <p id="svg-stump-subtitle" class="card-subtitle">Select a stump above to inspect its root-to-leaf split</p>
+            </div>
+            <div id="svg-stump-badges" class="badge-group"></div>
+          </div>
+          <div id="svg-tree-container" class="svg-tree-container"></div>
+        </div>
+
+        <div id="mini-grid-card" class="card hidden">
+          <div class="card-header">
+            <div>
+              <h3>Top 6 Decision Stumps by Impurity Gain</h3>
+              <p class="card-subtitle">Click any mini-tree to inspect it in full detail above</p>
+            </div>
+          </div>
+          <div id="mini-grid-container" class="mini-grid-container"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Live Predictor & Ensemble Voting Visualizer -->
+      <section id="tab-predictor" class="tab-panel">
+        <div class="predictor-layout">
+          <div class="card predictor-form-card">
+            <div class="card-header">
+              <div>
+                <h3>Sample Feature Input</h3>
+                <p class="card-subtitle">Enter feature values or load a real test sample</p>
+              </div>
+              <button id="load-sample-btn" class="secondary-btn">🎲 Load Random Test Sample</button>
+            </div>
+            <div id="ground-truth-banner" class="ground-truth-banner hidden"></div>
+            <form id="predict-form" class="feature-form-grid"></form>
+            <div class="form-actions">
+              <button type="button" id="predict-btn" class="primary-btn">Predict with Forest</button>
+            </div>
+          </div>
+
+          <div class="card voting-result-card">
+            <div class="card-header">
+              <div>
+                <h3>Ensemble Majority Voting</h3>
+                <p class="card-subtitle">Step-by-step vote tally across all Decision Stumps</p>
+              </div>
+            </div>
+            <div id="voting-summary" class="voting-summary">
+              <div class="empty-state">Click <strong>Predict with Forest</strong> to trace every stump's vote.</div>
+            </div>
+            <div id="voting-filter-bar" class="voting-filter-bar hidden">
+              <span class="field-label">Filter Stump Votes:</span>
+              <div id="vote-filter-pills" class="pill-group"></div>
+            </div>
+            <div id="stump-votes-list" class="stump-votes-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Feature Importance & Evaluation -->
+      <section id="tab-evaluation" class="tab-panel">
+        <div class="eval-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Top 15 Feature Importances</h3>
+                <p class="card-subtitle">Normalized weighted impurity gain across all stumps (%)</p>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="importance-chart"></canvas>
+            </div>
+          </div>
+
+          <div class="eval-right-col">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Confusion Matrix (Test Set)</h3>
+                  <p class="card-subtitle">Rows: Actual Class • Columns: Predicted Class</p>
+                </div>
+              </div>
+              <div id="confusion-matrix-container" class="table-wrap"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Classification Report</h3>
+                  <p class="card-subtitle">Per-class Precision, Recall &amp; F1-Score</p>
+                </div>
+              </div>
+              <div id="classification-report-container" class="table-wrap"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: Theory & Ensemble Guide -->
+      <section id="tab-theory" class="tab-panel">
+        <div class="theory-grid">
+          <div class="card theory-card">
+            <h3>1. Decision Stump (<span class="mono">max_depth = 1</span>)</h3>
+            <p>
+              A <strong>Decision Stump</strong> is the simplest possible decision tree: a single root node that tests
+              one feature and splits the data directly into leaf predictions. On its own, a stump is a high-bias
+              <em>weak learner</em>.
+            </p>
+            <ul>
+              <li><strong>Numeric features:</strong> Evaluates midpoints <code>&theta; = (v_i + v_{i+1}) / 2</code> and splits into <code>x_j &le; &theta;</code> (Left) and <code>x_j &gt; &theta;</code> (Right).</li>
+              <li><strong>Categorical features:</strong> Performs a multiway split across distinct category values with majority-class fallback for unseen categories.</li>
+              <li><strong>Impurity Gain:</strong> Maximizes reduction in Gini Index <code>1 - &Sigma; p_k^2</code> or Shannon Entropy <code>-&Sigma; p_k log2(p_k)</code>.</li>
+            </ul>
+          </div>
+
+          <div class="card theory-card">
+            <h3>2. Bootstrap Aggregation (Bagging)</h3>
+            <p>
+              Each stump <code>t &isin; {1, ..., T}</code> is trained on a <strong>bootstrap sample</strong> of size
+              <code>N</code> drawn uniformly <em>with replacement</em> from the training set.
+            </p>
+            <p>
+              Because sampling is with replacement, roughly <code>(1 - 1/N)^N &approx; 36.8%</code> of training
+              instances are left out of each bootstrap sample. These are the <strong>Out-of-Bag (OOB)</strong> samples.
+            </p>
+          </div>
+
+          <div class="card theory-card">
+            <h3>3. Random Feature Subspace</h3>
+            <p>
+              If every stump considered all <code>p</code> features, the strongest feature would dominate every tree,
+              making the ensemble correlated. By restricting each stump to a random subset of <code>m</code> features
+              (typically <code>m = &lfloor;&radic;p&rfloor;</code> or <code>&lfloor;log2(p)&rfloor;</code>), weaker but
+              complementary features are forced to contribute diverse decision boundaries.
+            </p>
+          </div>
+
+          <div class="card theory-card">
+            <h3>4. Out-of-Bag (OOB) &amp; Majority Voting</h3>
+            <ul>
+              <li><strong>OOB Accuracy:</strong> Each training instance is predicted only by the subset of stumps for which it was Out-of-Bag, giving an unbiased internal validation estimate without extra data.</li>
+              <li><strong>Majority Voting:</strong> At inference time, every stump casts one vote for a class. The forest outputs <code>arg max_c &Sigma; I(h_t(x) = c)</code> along with full vote-share confidence.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

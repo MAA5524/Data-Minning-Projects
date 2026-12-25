@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>خوشه‌بندی متون با Spherical K-Means کسینوسی</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Vazirmatn:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">SK</div>
+        <div>
+          <h1>خوشه‌بندی متون با <span class="mono-inline">Spherical K-Means</span></h1>
+          <p class="subtitle">پیاده‌سازی خالص پایتون / NumPy با TF-IDF، شباهت کسینوسی و خط لوله شفاف پیش‌پردازش فارسی</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="pill-badge">بدون scikit-learn</span>
+        <button id="themeToggle" class="icon-btn" title="تغییر تم روشن/تاریک" aria-label="تغییر تم">
+          <span id="themeIcon">☀️</span>
+          <span id="themeLabel">حالت روشن</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Right Sidebar (in RTL layout, visually the control panel side) -->
+      <aside class="sidebar">
+        <div class="panel-card">
+          <h2 class="panel-title">۱. منبع ورودی متون</h2>
+          <div class="segmented" role="tablist" aria-label="منبع داده">
+            <button type="button" class="seg-btn active" data-source="manual">متن دلخواه</button>
+            <button type="button" class="seg-btn" data-source="scrape">ایتا / بله</button>
+            <button type="button" class="seg-btn" data-source="upload">آپلود فایل</button>
+          </div>
+
+          <!-- Manual Texts -->
+          <div id="source-manual" class="source-pane active">
+            <div class="row-between mb-8">
+              <label for="manualTexts" class="field-label">هر متن در یک خط:</label>
+              <span id="docCounter" class="mono-chip">0 متن</span>
+            </div>
+            <textarea
+              id="manualTexts"
+              rows="8"
+              placeholder="متون فارسی یا انگلیسی خود را اینجا وارد کنید (هر سند در یک سطر)..."
+            ></textarea>
+            <button id="loadSampleBtn" type="button" class="btn btn-secondary w-full mt-8">
+              بارگذاری دیتاست نمونه خبری (۲۴ متن)
+            </button>
+          </div>
+
+          <!-- Live Scraping -->
+          <div id="source-scrape" class="source-pane">
+            <label class="field-label" for="scrapePlatform">پیام‌رسان:</label>
+            <select id="scrapePlatform" class="input-field mb-10">
+              <option value="eitaa">ایتا (eitaa.com)</option>
+              <option value="bale">بله (ble.ir)</option>
+            </select>
+
+            <label class="field-label" for="channelId">شناسه کانال عمومی:</label>
+            <input
+              id="channelId"
+              type="text"
+              class="input-field mono-input mb-10"
+              placeholder="مثلاً farsna یا iribnews"
+              dir="ltr"
+            />
+
+            <label class="field-label" for="scrapeLimit">حداکثر تعداد پست:</label>
+            <input
+              id="scrapeLimit"
+              type="number"
+              min="5"
+              max="100"
+              value="24"
+              class="input-field mono-input mb-10"
+            />
+
+            <button id="scrapeBtn" type="button" class="btn btn-secondary w-full">
+              واکشی اخبار کانال
+            </button>
+            <p class="helper-text mt-8">
+              پست‌های واکشی‌شده مستقیماً در کادر متون قرار می‌گیرند تا پیش از خوشه‌بندی قابل بررسی باشند.
+            </p>
+          </div>
+
+          <!-- File Upload -->
+          <div id="source-upload" class="source-pane">
+            <label class="upload-dropzone" for="fileInput">
+              <span class="upload-icon">📄</span>
+              <span class="upload-title">انتخاب فایل TXT یا CSV</span>
+              <span class="upload-sub">فایل TXT (هر خط یک متن) یا CSV (ستون متن/text)</span>
+              <input id="fileInput" type="file" accept=".txt,.csv" hidden />
+            </label>
+            <button id="uploadBtn" type="button" class="btn btn-secondary w-full mt-8">
+              آپلود و استخراج متون
+            </button>
+            <div id="uploadStatus" class="helper-text mt-8"></div>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <h2 class="panel-title">۲. تنظیمات پیش‌پردازش NLP</h2>
+          <label class="toggle-row">
+            <span>حذف ایست‌واژه‌ها (Stopwords)</span>
+            <input id="removeStopwords" type="checkbox" checked />
+            <span class="switch"></span>
+          </label>
+          <label class="toggle-row">
+            <span>ریشه‌یابی سبک فارسی (Stemming)</span>
+            <input id="useStemming" type="checkbox" checked />
+            <span class="switch"></span>
+          </label>
+          <p class="helper-text mt-6">
+            برای مشاهده تأثیر پیش‌پردازش روی خوشه‌بندی، این کلیدها را روشن/خاموش کرده و دوباره اجرا کنید.
+          </p>
+        </div>
+
+        <div class="panel-card">
+          <h2 class="panel-title">۳. پارامترهای Spherical K-Means</h2>
+          <div class="row-between mb-6">
+            <label for="kSlider" class="field-label">تعداد خوشه‌ها (<span class="mono-inline">K</span>):</label>
+            <span id="kValue" class="k-badge mono-inline">4</span>
+          </div>
+          <input id="kSlider" type="range" min="2" max="10" value="4" class="range-input mb-12" />
+
+          <label class="toggle-row">
+            <span>وزن‌دهی Sublinear TF</span>
+            <input id="sublinearTf" type="checkbox" checked />
+            <span class="switch"></span>
+          </label>
+
+          <label class="toggle-row">
+            <span>محاسبه منحنی Elbow / Silhouette</span>
+            <input id="runElbow" type="checkbox" checked />
+            <span class="switch"></span>
+          </label>
+
+          <div class="mt-10">
+            <label for="randomSeed" class="field-label">بذر تصادفی (<span class="mono-inline">Seed</span>):</label>
+            <input id="randomSeed" type="number" value="42" class="input-field mono-input" />
+          </div>
+        </div>
+
+        <button id="runClusterBtn" type="button" class="btn btn-primary w-full btn-lg">
+          <span id="runBtnSpinner" class="spinner hidden"></span>
+          اجرای خوشه‌بندی K-Means کسینوسی
+        </button>
+
+        <div id="statusToast" class="toast hidden" role="status" aria-live="polite"></div>
+      </aside>
+
+      <!-- Main Dashboard Content -->
+      <main class="main-content">
+        <!-- KPI Row -->
+        <section class="kpi-grid" aria-label="شاخص‌های کلیدی">
+          <article class="kpi-card">
+            <span class="kpi-label">تعداد اسناد (<span class="mono-inline">N</span>)</span>
+            <strong id="kpiDocs" class="kpi-value mono-inline">—</strong>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">اندازه فرهنگ لغت</span>
+            <strong id="kpiVocab" class="kpi-value mono-inline">—</strong>
+          </article>
+          <article class="kpi-card accent-emerald">
+            <span class="kpi-label">ضریب سیلوئت کسینوسی</span>
+            <strong id="kpiSilhouette" class="kpi-value mono-inline">—</strong>
+          </article>
+          <article class="kpi-card accent-indigo">
+            <span class="kpi-label">میانگین شباهت درون‌خوشه‌ای</span>
+            <strong id="kpiSimilarity" class="kpi-value mono-inline">—</strong>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-label">زمان اجرا (ms)</span>
+            <strong id="kpiTime" class="kpi-value mono-inline">—</strong>
+          </article>
+        </section>
+
+        <!-- Navigation Tabs -->
+        <nav class="tabs-bar" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="clusters">
+            🗂️ خوشه‌های استخراج‌شده
+          </button>
+          <button type="button" class="tab-btn" data-tab="inspector">
+            🧹 بازرس پیش‌پردازش متون
+          </button>
+          <button type="button" class="tab-btn" data-tab="analytics">
+            📊 نمودارهای تحلیلی
+          </button>
+          <button type="button" class="tab-btn" data-tab="theory">
+            📖 مبانی ریاضی و الگوریتم
+          </button>
+        </nav>
+
+        <!-- Tab 1: Clusters -->
+        <section id="tab-clusters" class="tab-panel active">
+          <div class="section-toolbar">
+            <div>
+              <h3>نتیجه خوشه‌بندی اسناد</h3>
+              <p class="muted-text" id="clustersMeta">برای شروع، دیتاست نمونه را بارگذاری کرده یا متون دلخواه خود را خوشه‌بندی کنید.</p>
+            </div>
+            <button id="downloadCsvBtn" type="button" class="btn btn-secondary" disabled>
+              دانلود خروجی CSV
+            </button>
+          </div>
+          <div id="clustersContainer" class="clusters-grid">
+            <div class="empty-state">
+              <div class="empty-icon">✨</div>
+              <h4>آماده خوشه‌بندی</h4>
+              <p>با کلیک بر روی دکمه اجرای خوشه‌بندی، اسناد در فضای TF-IDF کسینوسی گروه‌بندی می‌شوند.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 2: Preprocessing Inspector -->
+        <section id="tab-inspector" class="tab-panel">
+          <div class="inspector-kpis">
+            <div class="mini-kpi">
+              <span>کل توکن‌های اولیه</span>
+              <strong id="insRawTokens" class="mono-inline">—</strong>
+            </div>
+            <div class="mini-kpi">
+              <span>کل توکن‌های نهایی</span>
+              <strong id="insFinalTokens" class="mono-inline">—</strong>
+            </div>
+            <div class="mini-kpi">
+              <span>توکن‌های حذف‌شده</span>
+              <strong id="insRemovedTokens" class="mono-inline">—</strong>
+            </div>
+            <div class="mini-kpi highlight">
+              <span>درصد کاهش نویز</span>
+              <strong id="insReductionPct" class="mono-inline">—</strong>
+            </div>
+          </div>
+
+          <div class="section-toolbar mt-16">
+            <div>
+              <h3>ردیابی گام‌به‌گام پیش‌پردازش هر سند</h3>
+              <p class="muted-text">خام ← نرمال‌سازی (یکسان‌سازی و حذف اعراب) ← پاک‌سازی نویز ← توکن‌سازی و ایست‌واژه‌ها</p>
+            </div>
+            <input
+              id="inspectorSearch"
+              type="search"
+              class="input-field search-input"
+              placeholder="جستجو در متون یا توکن‌ها..."
+            />
+          </div>
+
+          <div id="inspectorContainer" class="inspector-list">
+            <div class="empty-state">
+              <div class="empty-icon">🧹</div>
+              <h4>هنوز گزارشی تولید نشده</h4>
+              <p>پس از اجرای خوشه‌بندی، تبدیل گام‌به‌گام تمام متون اینجا نمایش داده می‌شود.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 3: Visual Analytics -->
+        <section id="tab-analytics" class="tab-panel">
+          <div class="charts-grid">
+            <article class="chart-card chart-wide">
+              <div class="chart-header">
+                <h3>پراکندگی دوبعدی خوشه‌ها (Truncated SVD / PCA)</h3>
+                <span class="muted-text">ستاره‌ها نشان‌دهنده مرکز خوشه‌ها (Centroids) هستند</span>
+              </div>
+              <div class="chart-box chart-box-lg">
+                <canvas id="scatterChart"></canvas>
+              </div>
+            </article>
+
+            <article class="chart-card">
+              <div class="chart-header">
+                <h3>تحلیل Elbow و Silhouette (<span class="mono-inline">K = 2 … 8</span>)</h3>
+                <span class="muted-text">یافتن مقدار بهینه تعداد خوشه‌ها</span>
+              </div>
+              <div class="chart-box">
+                <canvas id="elbowChart"></canvas>
+              </div>
+            </article>
+
+            <article class="chart-card">
+              <div class="chart-header">
+                <h3>منحنی همگرایی الگوریتم در تکرارها</h3>
+                <span class="muted-text">میانگین شباهت کسینوسی درون‌خوشه‌ای</span>
+              </div>
+              <div class="chart-box">
+                <canvas id="convergenceChart"></canvas>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Tab 4: Theory & Formulas -->
+        <section id="tab-theory" class="tab-panel">
+          <div class="theory-grid">
+            <article class="theory-card">
+              <h3>۱. خط لوله پیش‌پردازش متون (Persian & English NLP)</h3>
+              <ul class="theory-list">
+                <li><strong>مرحله ۱ — نرمال‌سازی:</strong> تبدیل حروف عربی به فارسی (<span class="mono-inline">ي/ى→ی، ك→ک، ة/ۀ→ه، أ/إ→ا، ؤ→و</span>)، حذف اعراب و تشدید (<span class="mono-inline">Mn</span>)، استانداردسازی نیم‌فاصله (<span class="mono-inline">\u200c</span>) و کوچک‌سازی حروف انگلیسی.</li>
+                <li><strong>مرحله ۲ — پاک‌سازی نویز:</strong> حذف لینک‌ها، ایمیل‌ها، منشن‌ها، ایموجی‌ها، ارقام فارسی/عربی/انگلیسی و علائم نگارشی، همراه با تبدیل <span class="mono-inline">#هشتگ</span> به واژه تمیز.</li>
+                <li><strong>مرحله ۳ — توکن‌سازی و ریشه‌یابی سبک:</strong> جداسازی آگاه به نیم‌فاصله و حذف پسوندهای رایج (<span class="mono-inline">ها، های، هایی، تر، ترین، ام، ات، اش</span>) مشروط به باقی ماندن ریشه‌ای با حداقل ۳ نویسه.</li>
+                <li><strong>مرحله ۴ — حذف ایست‌واژه‌ها:</strong> فیلتر کردن بیش از ۱۶۰ ایست‌واژه فارسی و لیست کامل ایست‌واژه‌های انگلیسی.</li>
+              </ul>
+            </article>
+
+            <article class="theory-card">
+              <h3>۲. وزن‌دهی TF-IDF و نرمال‌سازی <span class="mono-inline">L₂</span></h3>
+              <p class="theory-text">
+                برای تبدیل متون به بردار عددی، بدون استفاده از <span class="mono-inline">scikit-learn</span> از فرمول Smooth IDF استفاده می‌شود:
+              </p>
+              <div class="formula-box" dir="ltr">
+                IDF(t) = log((1 + N) / (1 + df(t))) + 1
+              </div>
+              <p class="theory-text">
+                در صورت فعال بودن Sublinear TF مقدار فراوانی برابر <span class="mono-inline">1 + log(tf)</span> است. در پایان تمام بردارهای سند به طول واحد نرمال می‌شوند:
+              </p>
+              <div class="formula-box" dir="ltr">
+                x̂ᵢ = xᵢ / ‖xᵢ‖₂    ⇒    cos(x̂ᵢ, x̂ⱼ) = x̂ᵢ · x̂ⱼ
+              </div>
+            </article>
+
+            <article class="theory-card">
+              <h3>۳. الگوریتم Spherical K-Means (Cosine)</h3>
+              <ul class="theory-list">
+                <li><strong>مقداردهی اولیه (Cosine K-Means++):</strong> انتخاب مرکز اول تصادفی و انتخاب مراکز بعدی با احتمال متناسب با مجذور فاصله کسینوسی:</li>
+              </ul>
+              <div class="formula-box" dir="ltr">
+                P(i) ∝ (1 − max_c (x̂ᵢ · μ_c))²
+              </div>
+              <ul class="theory-list">
+                <li><strong>مرحله تخصیص:</strong> هر سند به نزدیک‌ترین مرکز بر اساس بیشترین ضرب داخلی منتسب می‌شود:</li>
+              </ul>
+              <div class="formula-box" dir="ltr">
+                cᵢ = argmax_k (x̂ᵢ · μ_k)
+              </div>
+              <ul class="theory-list">
+                <li><strong>مرحله به‌روزرسانی مرکز:</strong> مجموع بردارهای واحد خوشه نرمال‌سازی <span class="mono-inline">L₂</span> می‌شود:</li>
+              </ul>
+              <div class="formula-box" dir="ltr">
+                μ_k = (∑_{x̂ᵢ ∈ C_k} x̂ᵢ) / ‖∑_{x̂ᵢ ∈ C_k} x̂ᵢ‖₂
+              </div>
+            </article>
+
+            <article class="theory-card">
+              <h3>۴. ارزیابی کیفیت و تصویرسازی</h3>
+              <ul class="theory-list">
+                <li><strong>ضریب سیلوئت کسینوسی:</strong> با فاصله <span class="mono-inline">d(i,j) = 1 − (x̂ᵢ · x̂ⱼ)</span> محاسبه می‌شود؛ مقدار نزدیک به <span class="mono-inline">+1</span> نشانه تفکیک عالی خوشه‌هاست.</li>
+                <li><strong>برچسب‌گذاری خودکار خوشه‌ها:</strong> ۶ واژه با بیشترین وزن در بردار مرکز خوشه <span class="mono-inline">μ_k</span> به‌عنوان کلیدواژه‌های شاخص انتخاب می‌شوند.</li>
+                <li><strong>کاهش بُعد با SVD:</strong> از <span class="mono-inline">numpy.linalg.svd</span> روی ماتریس مرکز‌گذاری‌شده برای نمایش دوبعدی اسناد و مراکز استفاده می‌شود.</li>
+              </ul>
+              <div class="formula-box" dir="ltr">
+                s(i) = (b(i) − a(i)) / max(a(i), b(i))
+              </div>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

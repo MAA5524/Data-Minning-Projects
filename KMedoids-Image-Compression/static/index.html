@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>K-Medoids Image Compression Studio — PAM &amp; CLARA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Vazirmatn:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg-orb orb-amber" aria-hidden="true"></div>
+  <div class="bg-orb orb-indigo" aria-hidden="true"></div>
+
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <span class="dot d1"></span>
+        <span class="dot d2"></span>
+        <span class="dot d3"></span>
+        <span class="dot d4"></span>
+      </div>
+      <div>
+        <h1 data-i18n="header.title">K-Medoids Compression Studio</h1>
+        <p class="subtitle" data-i18n="header.subtitle">Pure NumPy PAM &amp; CLARA · Color Quantization &amp; Slide 37 Benchmark</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <span class="badge" data-i18n="header.badge">Chapter 8 · Han, Pei, Tong</span>
+      <button id="langToggle" class="lang-btn" type="button" aria-label="Switch language (Persian / English)" title="Switch language">
+        <span class="lang-opt" data-lang-opt="fa">FA</span>
+        <span class="lang-sep">|</span>
+        <span class="lang-opt active" data-lang-opt="en">EN</span>
+      </button>
+      <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle Light/Dark theme" title="Toggle theme">
+        <span id="themeIcon">☀️</span>
+        <span id="themeLabel">Light</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main App Layout -->
+  <div class="app-shell">
+    <!-- Left Control Sidebar -->
+    <aside class="sidebar glass-card">
+      <section class="panel-section">
+        <div class="section-header">
+          <h2 data-i18n="sidebar.imageSource">Image Source</h2>
+          <span id="sourceBadge" class="mono-pill">Sample</span>
+        </div>
+
+        <div id="sampleList" class="sample-grid" aria-label="Sample images">
+          <div class="sample-skeleton" data-i18n="sidebar.loadingSamples">Loading samples...</div>
+        </div>
+
+        <div id="dropZone" class="drop-zone" role="button" tabindex="0" aria-label="Upload custom image">
+          <input id="fileInput" type="file" accept=".jpg,.jpeg,.png,.webp,image/*" hidden />
+          <div class="drop-icon">⬆️</div>
+          <p class="drop-title" data-i18n="sidebar.dropTitle">Drop JPG, PNG or WEBP here</p>
+          <p class="drop-sub" data-i18n="sidebar.dropSub">or click to browse your computer</p>
+        </div>
+
+        <div id="uploadPreviewRow" class="upload-preview hidden">
+          <img id="uploadThumb" alt="Uploaded image preview" />
+          <div class="upload-meta">
+            <span id="uploadFileName" class="mono-text truncate">custom.png</span>
+            <button id="clearUploadBtn" class="text-btn" type="button" data-i18n="sidebar.useSample">Use sample</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="divider"></div>
+
+      <section class="panel-section">
+        <div class="section-header">
+          <h2 data-i18n="sidebar.controlsTitle">K-Medoids (CLARA)</h2>
+          <span class="mono-pill accent-indigo" data-i18n="sidebar.pureNumpy">Pure NumPy</span>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <label for="kSlider" data-i18n="sidebar.kLabel">Number of Colors (K)</label>
+            <output id="kValue" class="value-chip" for="kSlider">8</output>
+          </div>
+          <input id="kSlider" type="range" min="2" max="32" step="1" value="8" />
+          <div class="range-ticks" dir="ltr">
+            <span>2</span><span>8</span><span>16</span><span>24</span><span>32</span>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label class="field-label" data-i18n="sidebar.metricLabel">Distance Metric</label>
+          <div class="segmented-control" role="radiogroup" aria-label="Distance metric">
+            <button type="button" class="seg-btn active" data-metric="euclidean" data-i18n="sidebar.metricEuclidean">Euclidean (L₂)</button>
+            <button type="button" class="seg-btn" data-metric="manhattan" data-i18n="sidebar.metricManhattan">Manhattan (L₁)</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <label for="sampleSizeSlider" data-i18n="sidebar.sampleSizeLabel">CLARA Sample Size</label>
+            <output id="sampleSizeValue" class="value-chip" for="sampleSizeSlider">400</output>
+          </div>
+          <input id="sampleSizeSlider" type="range" min="200" max="1000" step="50" value="400" />
+          <div class="range-ticks" dir="ltr">
+            <span>200</span><span>400</span><span>600</span><span>800</span><span>1000</span>
+          </div>
+        </div>
+
+        <div class="control-row-2">
+          <div class="control-group">
+            <div class="control-label-row">
+              <label for="nSamplesInput" data-i18n="sidebar.trialsLabel">CLARA Trials</label>
+              <output id="nSamplesValue" class="value-chip" for="nSamplesInput">5</output>
+            </div>
+            <input id="nSamplesInput" type="range" min="1" max="10" step="1" value="5" />
+          </div>
+
+          <div class="control-group">
+            <label class="field-label" for="seedInput" data-i18n="sidebar.seedLabel">Random Seed</label>
+            <input id="seedInput" class="number-input mono-text" type="number" value="42" min="0" step="1" dir="ltr" />
+          </div>
+        </div>
+      </section>
+
+      <div class="action-stack">
+        <button id="compressBtn" class="btn btn-primary" type="button">
+          <span class="btn-icon">✨</span>
+          <span id="compressBtnText">Compress Image (K=8)</span>
+        </button>
+        <button id="slide37Btn" class="btn btn-secondary" type="button">
+          <span class="btn-icon">🧩</span>
+          <span data-i18n="sidebar.slide37Btn">Generate Slide 37 Grid</span>
+        </button>
+        <p class="action-hint" data-i18n="sidebar.slide37Hint">Slide 37 runs K ∈ {10, 8, 6, 4, 2} side-by-side.</p>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Tabs Navigation -->
+      <nav class="tab-bar glass-card" role="tablist" aria-label="Workspace views">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="studio" data-i18n="tabs.studio">
+          Interactive Studio
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="slide37" data-i18n="tabs.slide37">
+          Slide 37 Comparison Grid
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="theory" data-i18n="tabs.theory">
+          Theory &amp; PAM / CLARA
+        </button>
+      </nav>
+
+      <!-- Status / Error Toast -->
+      <div id="statusBanner" class="status-banner hidden" role="status" aria-live="polite"></div>
+
+      <!-- TAB 1: Interactive Studio -->
+      <section id="tab-studio" class="tab-panel active" role="tabpanel">
+        <!-- KPI Row -->
+        <div class="kpi-grid">
+          <article class="kpi-card glass-card">
+            <span class="kpi-label" data-i18n="kpi.colors">Colors (K)</span>
+            <strong id="kpiK" class="kpi-value amber">—</strong>
+            <span id="kpiBpp" class="kpi-sub" data-i18n="kpi.waiting">Waiting to run</span>
+          </article>
+          <article class="kpi-card glass-card">
+            <span class="kpi-label" data-i18n="kpi.psnr">PSNR</span>
+            <strong id="kpiPsnr" class="kpi-value">—</strong>
+            <span class="kpi-sub" data-i18n="kpi.psnrSub">Peak Signal-to-Noise</span>
+          </article>
+          <article class="kpi-card glass-card">
+            <span class="kpi-label" data-i18n="kpi.mse">MSE</span>
+            <strong id="kpiMse" class="kpi-value">—</strong>
+            <span class="kpi-sub" data-i18n="kpi.mseSub">RGB Channel Error</span>
+          </article>
+          <article class="kpi-card glass-card">
+            <span class="kpi-label" data-i18n="kpi.ratio">Compression Ratio</span>
+            <strong id="kpiRatio" class="kpi-value indigo">—</strong>
+            <span id="kpiSaving" class="kpi-sub" data-i18n="kpi.ratioSub">Theoretical bit-depth</span>
+          </article>
+          <article class="kpi-card glass-card">
+            <span class="kpi-label" data-i18n="kpi.runtime">Runtime</span>
+            <strong id="kpiRuntime" class="kpi-value">—</strong>
+            <span id="kpiMeta" class="kpi-sub" data-i18n="kpi.runtimeSub">CLARA + PAM</span>
+          </article>
+        </div>
+
+        <!-- Before / After Comparison Slider Card -->
+        <article class="viewer-card glass-card">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="studio.compareTitle">Before / After Split Comparison</h2>
+              <p class="card-sub" data-i18n="studio.compareSub">Drag the center handle left or right to compare Original RGB vs. K-Medoids Compressed pixels.</p>
+            </div>
+            <div class="header-actions">
+              <span id="dimBadge" class="mono-pill">—</span>
+              <button id="downloadBtn" class="btn btn-outline btn-sm" type="button" disabled data-i18n="studio.downloadBtn">
+                Download PNG
+              </button>
+            </div>
+          </div>
+
+          <div id="compareStage" class="compare-stage">
+            <div id="compareEmpty" class="empty-state">
+              <div class="empty-icon">🖼️</div>
+              <p data-i18n-html="studio.emptyPrompt">Select an image and click <strong>Compress Image</strong> to inspect the result.</p>
+            </div>
+
+            <!-- Explicitly LTR so pointer dragging always tracks left-to-right cleanly in RTL mode -->
+            <div id="compareContainer" class="compare-container hidden" dir="ltr">
+              <img id="imgCompressed" class="compare-img base-img" alt="K-Medoids compressed image" draggable="false" />
+              <div id="compareOverlay" class="compare-overlay">
+                <img id="imgOriginal" class="compare-img overlay-img" alt="Original image" draggable="false" />
+              </div>
+              <div id="compareHandle" class="compare-handle" role="slider" tabindex="0" aria-label="Before and after comparison divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+                <div class="handle-line"></div>
+                <div class="handle-knob" aria-hidden="true">⇄</div>
+              </div>
+              <span id="originalTag" class="compare-tag tag-left">Original (24-bit)</span>
+              <span id="compressedTag" class="compare-tag tag-right">K-Medoids (K=8)</span>
+            </div>
+
+            <div id="studioLoader" class="loader-overlay hidden">
+              <div class="spinner"></div>
+              <p id="studioLoaderText">Running pure NumPy CLARA K-Medoids...</p>
+            </div>
+          </div>
+        </article>
+
+        <!-- Extracted Medoid Palette -->
+        <article class="palette-card glass-card">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="palette.title">Extracted Medoid Color Palette</h2>
+              <p class="card-sub" data-i18n="palette.sub">Every swatch below is a genuine pixel sampled from the original image (click any swatch to copy HEX).</p>
+            </div>
+            <span id="paletteMeta" class="mono-pill">0 medoids</span>
+          </div>
+
+          <div id="paletteStrip" class="palette-strip" dir="ltr"></div>
+          <div id="paletteGrid" class="palette-grid">
+            <p class="muted-note" data-i18n="palette.empty">Medoid color swatches will appear here after compression.</p>
+          </div>
+        </article>
+      </section>
+
+      <!-- TAB 2: Slide 37 Comparison Grid -->
+      <section id="tab-slide37" class="tab-panel" role="tabpanel">
+        <article class="glass-card slide37-intro">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="slide37.title">Chapter 8, Slide 37 — Color Segmentation Benchmark</h2>
+              <p class="card-sub" data-i18n="slide37.sub">Comparing Original 24-bit RGB against K-Medoids quantization with 10, 8, 6, 4, and 2 real pixel medoids.</p>
+            </div>
+            <div class="header-actions">
+              <span id="slide37Runtime" class="mono-pill">—</span>
+              <button id="refreshSlide37Btn" class="btn btn-primary btn-sm" type="button" data-i18n="slide37.runBtn">
+                Run Benchmark
+              </button>
+            </div>
+          </div>
+
+          <div id="slide37Loader" class="inline-loader hidden">
+            <div class="spinner sm"></div>
+            <span data-i18n="slide37.loading">Running K-Medoids across K = 10, 8, 6, 4, 2...</span>
+          </div>
+
+          <div id="slide37Grid" class="slide37-grid">
+            <div class="empty-state span-all">
+              <div class="empty-icon">🧩</div>
+              <p data-i18n-html="slide37.emptyPrompt">Click <strong>Generate Slide 37 Grid</strong> in the sidebar to compute Original + 10, 8, 6, 4, 2 color images.</p>
+            </div>
+          </div>
+        </article>
+
+        <div class="analytics-grid">
+          <article class="glass-card chart-card">
+            <div class="card-header">
+              <div>
+                <h3 data-i18n="slide37.chartTitle">PSNR &amp; Compression Ratio vs. K</h3>
+                <p class="card-sub" data-i18n="slide37.chartSub">Visual fidelity grows with K while theoretical compression ratio decreases.</p>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="psnrChart"></canvas>
+            </div>
+          </article>
+
+          <article class="glass-card table-card">
+            <div class="card-header">
+              <div>
+                <h3 data-i18n="slide37.tableTitle">Comparative Metrics Table</h3>
+                <p class="card-sub" data-i18n="slide37.tableSub">Click a row to load that K-level into the interactive slider.</p>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="metrics-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="table.k">K</th>
+                    <th data-i18n="table.mse">MSE</th>
+                    <th data-i18n="table.psnr">PSNR (dB)</th>
+                    <th data-i18n="table.ratio">Ratio</th>
+                    <th data-i18n="table.saved">Saved</th>
+                    <th data-i18n="table.time">Time</th>
+                  </tr>
+                </thead>
+                <tbody id="slide37TableBody">
+                  <tr><td colspan="6" class="table-empty" data-i18n="slide37.tableEmpty">No benchmark data yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 3: Theory & PAM / CLARA -->
+      <section id="tab-theory" class="tab-panel" role="tabpanel">
+        <div class="theory-grid">
+          <article class="glass-card theory-card">
+            <span class="theory-kicker" data-i18n="theory.c1Kicker">Color Quantization</span>
+            <h2 data-i18n="theory.c1Title">Why K-Medoids Instead of K-Means?</h2>
+            <p data-i18n-html="theory.c1Body">
+              In RGB image compression, each pixel is a point in 3D color space <code>(R, G, B) ∈ [0, 255]³</code>.
+              While <strong>K-Means</strong> replaces pixels with synthetic arithmetic averages (centroids that may not exist in the original image and are sensitive to extreme outlier pixels), <strong>K-Medoids</strong> restricts every cluster representative to be an <strong>actual pixel from the original image</strong>.
+            </p>
+            <ul class="theory-list">
+              <li data-i18n-html="theory.c1Li1"><strong>Real Pixel Representatives:</strong> Guaranteed palette fidelity — no invented blended colors.</li>
+              <li data-i18n-html="theory.c1Li2"><strong>Outlier Robustness:</strong> Minimizes sum of absolute dissimilarities instead of squared deviations from a mean.</li>
+              <li data-i18n-html="theory.c1Li3"><strong>Flexible Metrics:</strong> Works identically with Euclidean (L₂) and Manhattan (L₁) distances.</li>
+            </ul>
+          </article>
+
+          <article class="glass-card theory-card">
+            <span class="theory-kicker" data-i18n="theory.c2Kicker">Slide 28 · PAM Complexity</span>
+            <h2 data-i18n="theory.c2Title">Partitioning Around Medoids (PAM)</h2>
+            <p data-i18n-html="theory.c2Body">
+              Classic PAM initializes <em>K</em> medoids and iteratively assigns each point to its nearest medoid, then updates each cluster's medoid to the member minimizing total intra-cluster distance:
+            </p>
+            <div class="formula-box mono-text" dir="ltr">
+              m<sub>k</sub> = argmin<sub>m ∈ C<sub>k</sub></sub> ∑<sub>x ∈ C<sub>k</sub></sub> d(x, m)
+            </div>
+            <p data-i18n-html="theory.c2Footer">
+              Because evaluating swaps over all <em>n</em> pixels scales as <strong>O(K(n − K)²)</strong> per iteration, running pure PAM directly on a 600×400 image (240,000 pixels) is computationally prohibitive.
+            </p>
+          </article>
+
+          <article class="glass-card theory-card">
+            <span class="theory-kicker" data-i18n="theory.c3Kicker">Slide 29 · Scalability</span>
+            <h2 data-i18n="theory.c3Title">CLARA (Clustering LARge Applications)</h2>
+            <p data-i18n="theory.c3Body">
+              CLARA overcomes PAM's quadratic bottleneck through repeated subsampling:
+            </p>
+            <ol class="theory-list numbered">
+              <li data-i18n-html="theory.c3Li1">Draw <code>n_samples</code> (e.g., 5) independent random subsamples of size <code>sample_size</code> (e.g., 400 pixels).</li>
+              <li data-i18n-html="theory.c3Li2">Run exact pure-NumPy <strong>PAM</strong> (with K-Medoids++ seeding) on each subsample.</li>
+              <li data-i18n-html="theory.c3Li3">Score every candidate medoid set across <strong>all pixels</strong> of the image using chunked vectorized distance calculations.</li>
+              <li data-i18n-html="theory.c3Li4">Select the candidate medoid set with the lowest total cost.</li>
+            </ol>
+          </article>
+
+          <article class="glass-card theory-card">
+            <span class="theory-kicker" data-i18n="theory.c4Kicker">Evaluation Metrics</span>
+            <h2 data-i18n="theory.c4Title">MSE, PSNR &amp; Compression Ratio</h2>
+            <div class="formula-stack" dir="ltr">
+              <div class="formula-box mono-text">
+                MSE = (1 / 3HW) · ∑ (I<sub>orig</sub> − I<sub>comp</sub>)²
+              </div>
+              <div class="formula-box mono-text">
+                PSNR (dB) = 10 · log₁₀(255² / MSE)
+              </div>
+              <div class="formula-box mono-text">
+                CR = (24 · H · W) / (⌈log₂K⌉ · H · W + 24 · K)
+              </div>
+            </div>
+            <p class="muted-note" data-i18n-html="theory.c4Footer">
+              Original images store 24 bits/pixel (8 bits × 3 RGB channels). Quantized images store a <code>⌈log₂K⌉</code>-bit index per pixel plus a tiny <code>K × 24</code>-bit palette table.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="footer">
+    <span data-i18n="footer.left">Built from scratch with Pure NumPy, Pillow, FastAPI &amp; Vanilla JS</span>
+    <span data-i18n="footer.right">No scikit-learn · No cv2.kmeans · Chapter 8 Data Mining</span>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
